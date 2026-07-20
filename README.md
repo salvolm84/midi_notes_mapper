@@ -90,4 +90,13 @@ Source/
 
 ## License
 
-Built with JUCE (see JUCE licensing terms). Project code © the author.
+Copyright © 2026 Salvatore La Malfa.
+
+MIDI Notes Mapper is free software: you can redistribute it and/or modify it under
+the terms of the **GNU General Public License version 3** as published by the Free
+Software Foundation. See [LICENSE](LICENSE) for the full text.
+
+This project uses [JUCE](https://juce.com), which is dual-licensed. Distributing this
+project under the GPLv3 is compatible with JUCE's open-source licensing terms; JUCE
+itself remains under its own license. If you build a closed-source product from this
+code you must obtain a commercial JUCE license.
