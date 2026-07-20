@@ -1,0 +1,93 @@
+# MIDI Notes Mapper
+
+A flexible **MIDI note-mapper** plugin (VST3) for macOS Apple Silicon, built with [JUCE](https://juce.com).
+
+Route any incoming note to any destination note/channel, gate and reshape velocity, debounce, transpose, MIDI-learn your mappings, and export a REAPER note-name map — all from a compact, modern, stretchable UI designed to hold 30+ rows comfortably.
+
+> Vendor: **SLM** · Format: **VST3** (MIDI effect) · Platform: **macOS arm64**
+
+---
+
+## Features
+
+### Per-row mapping
+Each row is one mapping with:
+
+| Column | Meaning |
+| --- | --- |
+| **●** (enable) | Mute/enable the row without deleting it |
+| **⠿** (handle) | Drag to reorder rows |
+| **LABEL** | Free-text name (used as the REAPER note name on export) |
+| **LRN** | MIDI-learn: arm, then play a note to capture its IN note + channel |
+| **IN NOTE / CH** | Incoming note (`C3`, `60`, …) and channel (`All` or 1–16) |
+| **MIN / MAX** | Velocity window that triggers the row |
+| **INV** | Invert the gate — trigger only when velocity is *outside* the window |
+| **CURVE** | Velocity-shaping curve (click the thumbnail to edit) |
+| **OUT NOTE** | Destination note, an absolute note or `Src` (follow the incoming note) |
+| **OFF** | Semitone transpose applied when OUT NOTE = `Src` |
+| **CH** | Destination channel (`Src` = follow incoming, or 1–16) |
+| **DEB ms** | Debounce — ignore retriggers within N milliseconds |
+
+Tip: most numeric fields respond to **vertical drag** and the **mouse wheel**; **double-click** to type.
+**Right-click** a row for Duplicate / Mute / Delete.
+
+### Velocity curves
+- A full curve editor opens from any row's thumbnail: **double-click** to add/remove points, **drag points** to move them, **drag a segment** to bend its curvature.
+- **Flat** button sets a horizontal line = **fixed output velocity** (drag it up/down to set the level).
+
+### Global curves (A–H)
+- Eight shared, colour-coded curves live in the header, each shown as a live thumbnail.
+- **Link** any row to a global curve — its thumbnail then draws in that curve's colour with a letter badge.
+- Edit a global curve and **every linked row updates instantly**.
+- Editing a linked row's curve directly **unlinks** it (keeps the shape as custom).
+- **Copy to global** writes the currently-open curve into any A–H slot.
+
+### Live feedback & safety
+- Rows **glow** when a matching note arrives.
+- **Active-note tracking**: note-offs release exactly what was triggered, so editing mappings while notes are held never leaves stuck notes.
+- **Panic** button: all-notes-off across every channel.
+- **Pass unmatched**: optionally let notes with no matching row pass through.
+
+### Files
+Via the **File** menu:
+- **Save / Load preset** (`.mmap`) — full state including global curves.
+- **Import / Export REAPER note map** (`.txt`) — standard `note [channel] name` format.
+- **New** — clear all rows (global curves kept).
+
+Full plugin state is also saved with your DAW project.
+
+---
+
+## Build from source
+
+Requirements: macOS (Apple Silicon), CMake ≥ 3.22, Xcode command-line tools. JUCE is fetched automatically.
+
+```sh
+cmake -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target MidiMapperEvo_VST3 --config Release -j8
+```
+
+The build installs the plugin to `~/Library/Audio/Plug-Ins/VST3/MIDI notes mapper.vst3`.
+Rescan plugins in your DAW and load **MIDI Notes Mapper** by **SLM** as a MIDI FX.
+
+---
+
+## Project layout
+
+```
+CMakeLists.txt              JUCE fetch + plugin target (VST3, MIDI effect, arm64)
+Source/
+  MidiMapperTypes.h         Data model: Mapping, VelocityCurve, note helpers
+  Theme.h                   Colour palette + LookAndFeel
+  Field.h                   Compact drag/wheel/type numeric field
+  PluginProcessor.*         MIDI routing, gating, debounce, transpose, state, export
+  CurveEditor.*             Curve thumbnail, interactive editor, link popup
+  MappingRowComponent.*     One mapping row
+  PluginEditor.*            Header, global-curve bar, scrollable row list
+```
+
+---
+
+## License
+
+Built with JUCE (see JUCE licensing terms). Project code © the author.
