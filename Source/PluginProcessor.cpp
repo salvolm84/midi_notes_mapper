@@ -236,11 +236,12 @@ juce::String MidiMapperProcessor::buildReaperNoteNames (bool includeChannel) con
 
     for (const auto& m : model)
     {
-        if (m.destNote < 0) continue; // "Source" rows have no fixed output note
+        // Reaper note-name maps describe the *incoming* notes this plugin listens
+        // for, so name the source (in) note/channel, not the mapped output.
         auto nm = m.label.trim();
         if (nm.isEmpty())
-            nm = notes::name (m.destNote);
-        entries.push_back ({ m.destNote, m.destChannel, nm });
+            nm = notes::name (m.srcNote);
+        entries.push_back ({ m.srcNote, m.srcChannel, nm });
     }
 
     std::sort (entries.begin(), entries.end(),

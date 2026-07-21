@@ -5,6 +5,61 @@
 using namespace mm;
 
 //==============================================================================
+/** A tiny text editor shown inside a CallOutBox. Because the CallOutBox is a
+    separate top-level (desktop) window, it takes real keyboard focus away from
+    the host, so keys the DAW claims globally (notably the spacebar = transport)
+    reach the editor instead of triggering playback. Commits on Return or when
+    the pop-up closes; Escape discards. */
+struct LabelEditorPopup : juce::Component
+{
+    explicit LabelEditorPopup (const juce::String& initial)
+    {
+        editor.setMultiLine (false, false);
+        editor.setReturnKeyStartsNewLine (false);
+        editor.setSelectAllWhenFocused (true);
+        editor.setColour (juce::TextEditor::backgroundColourId, theme::fieldEdit);
+        editor.setColour (juce::TextEditor::textColourId,       theme::text);
+        editor.setColour (juce::TextEditor::highlightColourId,  theme::accent.withAlpha (0.4f));
+        editor.setColour (juce::TextEditor::outlineColourId,    juce::Colours::transparentBlack);
+        editor.setColour (juce::TextEditor::focusedOutlineColourId, theme::accent);
+        editor.setFont (juce::Font (13.0f));
+        editor.setText (initial, false);
+        editor.onReturnKey = [this] { commit(); dismiss(); };
+        editor.onEscapeKey = [this] { committed = true; dismiss(); }; // discard
+        editor.onFocusLost = [this] { commit(); dismiss(); };
+        addAndMakeVisible (editor);
+        setWantsKeyboardFocus (true);
+    }
+
+    ~LabelEditorPopup() override { commit(); } // last-chance commit if closed some other way
+
+    void resized() override { editor.setBounds (getLocalBounds().reduced (2)); }
+
+    void visibilityChanged() override
+    {
+        if (isShowing())
+            editor.grabKeyboardFocus();
+    }
+
+    void commit()
+    {
+        if (committed) return;
+        committed = true;
+        if (onCommit) onCommit (editor.getText().trim());
+    }
+
+    void dismiss()
+    {
+        if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+            box->dismiss();
+    }
+
+    juce::TextEditor editor;
+    std::function<void (const juce::String&)> onCommit;
+    bool committed = false;
+};
+
+//==============================================================================
 RowLayout MappingRowComponent::computeLayout (juce::Rectangle<int> r)
 {
     const int gap = 4;
@@ -44,18 +99,18 @@ MappingRowComponent::MappingRowComponent (MidiMapperProcessor& p, int mappingId)
     for (auto* f : { &label, &srcNote, &srcCh, &velMin, &velMax, &destNote, &offset, &destCh, &debounce })
         addAndMakeVisible (f);
 
-    // Label is free text (no value scrubbing)
+    // Label is free text (no value scrubbing). Editing happens in a pop-up
+    // (see openLabelEditor) rather than in-place, so the editor lives in its own
+    // desktop window and can capture keys the DAW claims globally (e.g. space).
     label.scrubEnabled = false;
-    label.setEditable (true, true, false);
+    label.setEditable (false, false, false);
     label.setMouseCursor (juce::MouseCursor::IBeamCursor);
     label.setJustificationType (juce::Justification::centredLeft);
     label.setColour (juce::Label::backgroundColourId, theme::field);
     label.onValue = nullptr;
     label.format  = [] (int v) { return juce::String (v); };
-    label.onTextChange = [this]
-    {
-        if (auto* m = find()) { m->label = label.getText(); proc.commit(); }
-    };
+    label.setInterceptsMouseClicks (true, false);
+    label.addMouseListener (this, false);
 
     srcNote.format = noteFmt;  srcNote.parse = noteParse;  srcNote.minV = 0; srcNote.maxV = 127;
 
@@ -281,6 +336,29 @@ void MappingRowComponent::openCurveEditor()
 }
 
 //==============================================================================
+void MappingRowComponent::openLabelEditor()
+{
+    auto* m = find();
+    if (m == nullptr) return;
+
+    auto popup = std::make_unique<LabelEditorPopup> (m->label);
+    popup->setSize (juce::jmax (180, label.getWidth()), 26);
+
+    juce::Component::SafePointer<MappingRowComponent> self (this);
+    popup->onCommit = [self] (const juce::String& text)
+    {
+        if (self == nullptr) return;
+        if (auto* mm = self->find()) { mm->label = text; self->proc.commit(); }
+        self->label.setText (text, juce::dontSendNotification);
+    };
+
+    juce::CallOutBox::launchAsynchronously (
+        std::move (popup),
+        label.localAreaToGlobal (label.getLocalBounds()),
+        nullptr);
+}
+
+//==============================================================================
 void MappingRowComponent::mouseDown (const juce::MouseEvent& e)
 {
     if (e.eventComponent == this && e.mods.isPopupMenu())
@@ -313,6 +391,9 @@ void MappingRowComponent::mouseUp (const juce::MouseEvent& e)
     }
     if (e.eventComponent == thumb.get() && ! e.mouseWasDraggedSinceMouseDown())
         openCurveEditor();
+    else if (e.eventComponent == &label && ! e.mods.isPopupMenu()
+             && ! e.mouseWasDraggedSinceMouseDown())
+        openLabelEditor();
 }
 
 void MappingRowComponent::paintOverChildren (juce::Graphics& g)

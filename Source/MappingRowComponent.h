@@ -53,6 +53,7 @@ private:
     void refreshThumb();             // update thumbnail curve + link colour
     void updateOffsetEnabled();      // grey the offset field unless OUT NOTE = Src
     void openCurveEditor();
+    void openLabelEditor();          // pop-up text editor (owns keyboard focus)
     void showContextMenu();
 
     MidiMapperProcessor& proc;
