@@ -4,7 +4,7 @@ A flexible **MIDI note-mapper** plugin (VST3) for macOS Apple Silicon, built wit
 
 Route any incoming note to any destination note/channel, gate and reshape velocity, debounce, transpose, MIDI-learn your mappings, and export a REAPER note-name map — all from a compact, modern, stretchable UI designed to hold 30+ rows comfortably.
 
-> Vendor: **SLM** · Format: **VST3** (MIDI effect) · Platform: **macOS arm64**
+> Vendor: **SLM** · Format: **VST3** (instrument with MIDI out, audio pass-through) · Platform: **macOS arm64**
 
 ---
 
@@ -68,14 +68,27 @@ cmake --build build --target MidiMapperEvo_VST3 --config Release -j8
 ```
 
 The build installs the plugin to `~/Library/Audio/Plug-Ins/VST3/MIDI notes mapper.vst3`.
-Rescan plugins in your DAW and load **MIDI Notes Mapper** by **SLM** as a MIDI FX.
+Rescan plugins in your DAW and load **MIDI Notes Mapper** by **SLM**.
+
+### Using it in your DAW
+
+The plugin is registered as a VST3 **instrument** that outputs MIDI. Its stereo audio bus
+passes audio through untouched; it exists only because some hosts won't load a VST3 without one.
+
+- **Cubase / Nuendo**: Cubase only hosts its own plugins in MIDI Insert slots. Instead:
+  1. Add an **Instrument track** with *MIDI notes mapper* (listed under Instruments → Tools).
+     Record-enable or monitor it so it receives your controller's MIDI.
+  2. Create a **MIDI track** (or an instrument track for your target synth) and set its
+     **input** to *MIDI notes mapper – MIDI Out*. Set its output to the destination instrument.
+  3. Record-enable or monitor the destination track to hear or record the remapped notes.
+- **REAPER**: put it in the track's FX chain before your instrument, as before.
 
 ---
 
 ## Project layout
 
 ```
-CMakeLists.txt              JUCE fetch + plugin target (VST3, MIDI effect, arm64)
+CMakeLists.txt              JUCE fetch + plugin target (VST3 instrument w/ MIDI out, arm64)
 Source/
   MidiMapperTypes.h         Data model: Mapping, VelocityCurve, note helpers
   Theme.h                   Colour palette + LookAndFeel

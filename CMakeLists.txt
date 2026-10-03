@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MidiMapperEvo VERSION 0.1.1 LANGUAGES C CXX)
+project(MidiMapperEvo VERSION 0.1.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,11 +24,14 @@ juce_add_plugin(MidiMapperEvo
     PLUGIN_CODE               Mnmp
     FORMATS                   VST3
     PRODUCT_NAME              "MIDI notes mapper"
-    IS_MIDI_EFFECT            TRUE
+    # Built as an instrument with a pass-through stereo bus rather than a pure
+    # MIDI effect: Cubase hides VST3 plug-ins with no audio buses and only
+    # hosts its own MIDI inserts, so it must load on an Instrument track.
+    IS_SYNTH                  TRUE
+    IS_MIDI_EFFECT            FALSE
     NEEDS_MIDI_INPUT          TRUE
     NEEDS_MIDI_OUTPUT         TRUE
-    MIDI_EFFECT_IS_MIDI_EFFECT TRUE
-    VST3_CATEGORIES           "Fx" "Tools"
+    VST3_CATEGORIES           "Instrument" "Tools"
     AU_MAIN_TYPE              "kAudioUnitType_MIDIProcessor"
     COPY_PLUGIN_AFTER_BUILD   TRUE
 )

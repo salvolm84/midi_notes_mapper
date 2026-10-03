@@ -5,9 +5,23 @@ using namespace mm;
 
 //==============================================================================
 MidiMapperProcessor::MidiMapperProcessor()
-    : juce::AudioProcessor (BusesProperties()) // MIDI effect: no audio buses
+    // Audio passes through untouched; the buses exist so hosts like Cubase
+    // accept the plug-in (it cannot load VST3s with no audio buses).
+    : juce::AudioProcessor (BusesProperties()
+                                .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
+                                .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
     commit(); // publish an (empty) snapshot up front
+}
+
+bool MidiMapperProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto out = layouts.getMainOutputChannelSet();
+    if (out != juce::AudioChannelSet::mono() && out != juce::AudioChannelSet::stereo())
+        return false;
+
+    const auto in = layouts.getMainInputChannelSet();
+    return in.isDisabled() || in == out;
 }
 
 void MidiMapperProcessor::prepareToPlay (double sr, int)
@@ -110,6 +124,10 @@ void MidiMapperProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 {
     juce::ScopedNoDenormals noDenormals;
     const int numSamples = buffer.getNumSamples();
+
+    // Audio is passed through; only clear outputs with no matching input.
+    for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
+        buffer.clear (ch, 0, numSamples);
 
     auto snap = getSnapshot();
     const bool pass = passThrough.load();
