@@ -1,0 +1,74 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: Windows-x64
+          - os: macos-latest
+            platform: macOS-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DMMAP_COPY_PLUGIN=OFF
+
+      - name: Configure (macOS)
+        if: runner.os == 'macOS'
+        run: cmake -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DMMAP_COPY_PLUGIN=OFF
+
+      - name: Build
+        run: cmake --build build --target MidiMapperEvo_VST3 --config Release --parallel 4
+
+      - name: Package
+        shell: bash
+        run: |
+          version=$(sed -n 's/^project(MidiMapperEvo VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          zip="MIDI-Notes-Mapper-${version}-${{ matrix.platform }}-VST3.zip"
+          cd "build/MidiMapperEvo_artefacts/Release/VST3"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "$GITHUB_WORKSPACE/$zip" "MIDI notes mapper.vst3"
+          else
+            ditto -c -k --keepParent "MIDI notes mapper.vst3" "$GITHUB_WORKSPACE/$zip"
+          fi
+          echo "ZIP=$zip" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ env.ZIP }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "$TAG — MIDI Notes Mapper" --generate-notes
+          gh release upload "$TAG" dist/*.zip --clobber

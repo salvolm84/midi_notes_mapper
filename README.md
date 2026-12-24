@@ -1,10 +1,10 @@
 # MIDI Notes Mapper
 
-A flexible **MIDI note-mapper** plugin (VST3) for macOS Apple Silicon, built with [JUCE](https://juce.com).
+A flexible **MIDI note-mapper** plugin (VST3) for macOS Apple Silicon and Windows x64, built with [JUCE](https://juce.com).
 
 Route any incoming note to any destination note/channel, gate and reshape velocity, debounce, transpose, MIDI-learn your mappings, and export a REAPER note-name map — all from a compact, modern, stretchable UI designed to hold 30+ rows comfortably.
 
-> Vendor: **SLM** · Format: **VST3** (instrument with MIDI out, audio pass-through) · Platform: **macOS arm64**
+> Vendor: **SLM** · Format: **VST3** (instrument with MIDI out, audio pass-through) · Platforms: **macOS arm64**, **Windows x64**
 
 ---
 
@@ -58,9 +58,22 @@ Full plugin state is also saved with your DAW project.
 
 ---
 
+## Install a release
+
+Download the zip for your platform from [Releases](https://github.com/salvolm84/midi_notes_mapper/releases), unzip it, and copy `MIDI notes mapper.vst3` to:
+
+- **macOS**: `~/Library/Audio/Plug-Ins/VST3/`
+- **Windows**: `C:\Program Files\Common Files\VST3\`
+
+Then rescan plugins in your DAW. The plugin is unsigned: macOS may ask you to allow it in System Settings → Privacy & Security.
+
+---
+
 ## Build from source
 
-Requirements: macOS (Apple Silicon), CMake ≥ 3.22, Xcode command-line tools. JUCE is fetched automatically.
+CMake ≥ 3.22 is required. JUCE is fetched automatically.
+
+**macOS** (Apple Silicon, Xcode command-line tools):
 
 ```sh
 cmake -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
@@ -68,7 +81,22 @@ cmake --build build --target MidiMapperEvo_VST3 --config Release -j8
 ```
 
 The build installs the plugin to `~/Library/Audio/Plug-Ins/VST3/MIDI notes mapper.vst3`.
+
+**Windows** (x64, Visual Studio 2022 with the C++ workload):
+
+```bat
+cmake -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --target MidiMapperEvo_VST3 --config Release
+```
+
+The plugin is written to `build\MidiMapperEvo_artefacts\Release\VST3\MIDI notes mapper.vst3`.
+Copy it to `C:\Program Files\Common Files\VST3\`, or configure with `-DMMAP_COPY_PLUGIN=ON`
+from an administrator prompt to have the build copy it there.
+
 Rescan plugins in your DAW and load **MIDI Notes Mapper** by **SLM**.
+
+Every push to `main` is built for both platforms by GitHub Actions; pushing a `v*` tag
+attaches the zips to that release.
 
 ### Using it in your DAW
 
@@ -88,7 +116,8 @@ passes audio through untouched; it exists only because some hosts won't load a V
 ## Project layout
 
 ```
-CMakeLists.txt              JUCE fetch + plugin target (VST3 instrument w/ MIDI out, arm64)
+CMakeLists.txt              JUCE fetch + plugin target (VST3 instrument w/ MIDI out)
+.github/workflows/build.yml CI: Windows x64 + macOS arm64 builds, release assets
 Source/
   MidiMapperTypes.h         Data model: Mapping, VelocityCurve, note helpers
   Theme.h                   Colour palette + LookAndFeel

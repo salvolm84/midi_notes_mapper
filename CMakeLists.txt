@@ -1,13 +1,29 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MidiMapperEvo VERSION 0.1.2 LANGUAGES C CXX)
+project(MidiMapperEvo VERSION 0.1.3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Apple Silicon target
-set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Build architecture" FORCE)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
+if(APPLE)
+    # Apple Silicon target
+    set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Build architecture" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
+endif()
+
+if(MSVC)
+    # Static CRT so the plug-in has no Visual C++ redistributable dependency.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+# Copying into the system VST3 folder needs admin rights on Windows, so it is
+# opt-in there. On macOS it installs to ~/Library/Audio/Plug-Ins/VST3.
+if(APPLE)
+    set(_copy_default ON)
+else()
+    set(_copy_default OFF)
+endif()
+option(MMAP_COPY_PLUGIN "Copy the built plug-in into the system VST3 folder" ${_copy_default})
 
 include(FetchContent)
 FetchContent_Declare(
@@ -33,7 +49,7 @@ juce_add_plugin(MidiMapperEvo
     NEEDS_MIDI_OUTPUT         TRUE
     VST3_CATEGORIES           "Instrument" "Tools"
     AU_MAIN_TYPE              "kAudioUnitType_MIDIProcessor"
-    COPY_PLUGIN_AFTER_BUILD   TRUE
+    COPY_PLUGIN_AFTER_BUILD   ${MMAP_COPY_PLUGIN}
 )
 
 juce_generate_juce_header(MidiMapperEvo)
